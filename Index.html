@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Dynamic News</title>
+
+<style>
+  /* ---------------- SPLASH SCREEN ---------------- */
+  #splash {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #0a0f24;
+    color: white;
+    font-size: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999999;
+    font-weight: bold;
+    animation: fadeOut 1.2s ease-out 2.3s forwards;
+  }
+
+  @keyframes fadeOut {
+    to { opacity: 0; visibility: hidden; }
+  }
+
+  /* ------------------------------------------------ */
+  
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0; padding: 0;
+    background: #f4f4f4;
+    transition: 0.3s;
+  }
+
+  body.dark { background: #1a1a1a; color: #fff; }
+  body.dark .article { background: #2a2a2a; }
+  body.dark #header { background: #000; }
+  body.dark #footer { background: #000; }
+  body.dark #controls { background: #333; }
+
+  #header {
+    background: #222;
+    color: #fff;
+    padding: 15px;
+    text-align: center;
+    font-size: 24px;
+  }
+
+  #controls {
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 10px;
+    background: #eee;
+    overflow-x: auto;
+  }
+
+  .btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px;
+    font-size: 13px;
+    background: #222;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: #444; }
+
+  #searchBar {
+    width: 90%;
+    margin: 15px auto;
+    display: block;
+    padding: 10px;
+    font-size: 18px;
+  }
+
+  #newsContainer { padding: 15px; }
+
+  .article {
+    background: #fff;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    gap: 12px;
+    transition: 0.2s;
+  }
+
+  .article:hover { background: #eaeaea; }
+  body.dark .article:hover { background: #3a3a3a; }
+
+  .thumb {
+    width: 140px;
+    height: 90px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #ccc;
+  }
+
+  #footer {
+    background: #222;
+    color: #fff;
+    padding: 15px;
+    text-align: center;
+    font-size: 14px;
+    margin-top: 20px;
+  }
+
+  /* LOADING SPINNER */
+  #loader {
+    width: 50px;
+    height: 50px;
+    border: 6px solid #ddd;
+    border-top-color: #333;
+    border-radius: 50%;
+    margin: 20px auto;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* VIEWER */
+  #viewer {
+    display: none;
+    padding: 15px;
+  }
+
+  #viewer button {
+    padding: 10px 15px;
+    font-size: 16px;
+    background: #222;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    margin-bottom: 15px;
+  }
+
+  #viewer iframe {
+    width: 100%;
+    height: 80vh;
+    border: none;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">Dynamic News</div>
+
+<div id="header">Dynamic News</div>
+
+<div id="controls">
+  <div class="btn" onclick="changeCategory('general')">Trending</div>
+  <div class="btn" onclick="changeCategory('technology')">Tech</div>
+  <div class="btn" onclick="changeCategory('sports')">Sports</div>
+  <div class="btn" onclick="changeCategory('business')">Business</div>
+  <div class="btn" onclick="changeCategory('entertainment')">Entertainment</div>
+  <div class="btn" onclick="changeCategory('world')">World</div>
+  <div class="btn" onclick="toggleDark()">Dark</div>
+</div>
+
+<input id="searchBar" type="text" placeholder="Search News..." onkeyup="searchNews()">
+
+<div id="newsContainer"></div>
+
+<!-- INTERNAL VIEWER -->
+<div id="viewer">
+  <button onclick="closeViewer()">⬅ Back</button>
+  <iframe id="viewerFrame"></iframe>
+</div>
+
+<div id="loader"></div>
+
+<div id="footer">© 2025 Dynamic.org — All Rights Reserved.</div>
+
+<script>
+let apikey = "73c45d5aac4848fe6279916b4eab4616";
+let category = "general";
+let page = 1;
+let loading = false;
+let articles = [];
+
+function toggleDark() {
+  document.body.classList.toggle("dark");
+}
+
+function changeCategory(cat) {
+  category = cat;
+  page = 1;
+  articles = [];
+  document.getElementById("newsContainer").innerHTML = "";
+  loadNews(true);
+}
+
+function loadNews() {
+  if (loading) return;
+  loading = true;
+
+  document.getElementById("loader").style.display = "block";
+
+  let url = `https://gnews.io/api/v4/top-headlines?category=${category}&lang=en&country=us&max=20&page=${page}&apikey=${apikey}`;
+
+  fetch(url)
+    .then(res => res.json())
+    .then(data => {
+      let newArticles = data.articles || [];
+      articles = articles.concat(newArticles);
+      displayNews(newArticles);
+      page++;
+      loading = false;
+      document.getElementById("loader").style.display = "none";
+    });
+}
+
+function displayNews(list) {
+  let container = document.getElementById("newsContainer");
+
+  list.forEach(a => {
+    let div = document.createElement("div");
+    div.className = "article";
+    div.onclick = () => openViewer(a.url);
+
+    let img = a.image ? a.image : "";
+
+    div.innerHTML = `
+      <img class="thumb" src="${img}" 
+        onerror="this.src='https://via.placeholder.com/140x90?text=No+Image'">
+      <div>
+        <h2>${a.title}</h2>
+        <p>${a.description || ""}</p>
+      </div>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+function openViewer(url) {
+  document.getElementById("newsContainer").style.display = "none";
+  document.getElementById("viewer").style.display = "block";
+  document.getElementById("viewerFrame").src = url;
+}
+
+function closeViewer() {
+  document.getElementById("viewerFrame").src = "";
+  document.getElementById("viewer").style.display = "none";
+  document.getElementById("newsContainer").style.display = "block";
+}
+
+function searchNews() {
+  let text = document.getElementById("searchBar").value.toLowerCase();
+  let filtered = articles.filter(a =>
+    a.title.toLowerCase().includes(text) ||
+    (a.description && a.description.toLowerCase().includes(text))
+  );
+
+  document.getElementById("newsContainer").innerHTML = "";
+  displayNews(filtered);
+}
+
+window.onscroll = function () {
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200) {
+    loadNews();
+  }
+};
+
+loadNews();
+</script>
+
+</body>
+</html>
